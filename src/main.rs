@@ -7,7 +7,6 @@ use semtech_udp::{
 use slog::{self, debug, error, info, o, warn, Drain, Logger};
 use std::collections::HashMap;
 use std::io;
-use std::net::SocketAddr;
 use structopt::StructOpt;
 use tokio::{signal, time::Duration};
 
@@ -22,14 +21,6 @@ pub type Result<T = ()> = std::result::Result<T, Error>;
 #[derive(Debug, StructOpt)]
 #[structopt(name = "gwmp-mux", about = "Multiplexer for Semtech's GWMP over UDP")]
 pub struct Opt {
-    /// port to host the service on
-    #[structopt(long, default_value = "1681")]
-    pub host: u16,
-    /// addresses to be clients to (eg: 127.0.0.1:1680 or hostname:1680)
-    /// WARNING: all addresses will receive all ACKs for transmits
-    #[structopt(long, default_value = "127.0.0.1:1680")]
-    pub client: Vec<String>,
-
     /// Log level to show (default info)
     #[structopt(parse(from_str = parse_log), default_value = "info")]
     pub log_level: slog::Level,
@@ -55,7 +46,7 @@ fn main() {
 
         let handle = tokio::spawn(async move {
             let logger = slog_scope::logger().new(o!());
-            if let Err(e) = host_and_mux(cli, shutdown_signal).await {
+            if let Err(e) = host_and_mux(shutdown_signal).await {
                 error!(&logger, "host_and_mux error: {e}")
             }
         });

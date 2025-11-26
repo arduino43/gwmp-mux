@@ -1,4 +1,8 @@
 use super::*;
+use std::net::SocketAddr;
+
+const HOST_ADDR: &str = "127.0.0.1:1681";
+const CLIENT_ADDRS: [&str; 2] = ["127.0.0.1:1680", "100.64.0.2:1680"];
 
 struct Client {
     shutdown_trigger: triggered::Trigger,
@@ -48,11 +52,13 @@ impl Client {
     }
 }
 
-pub async fn host_and_mux(cli: Opt, shutdown_signal: triggered::Listener) -> Result {
+pub async fn host_and_mux(shutdown_signal: triggered::Listener) -> Result {
     let logger = slog_scope::logger().new(o!());
-    let addr = SocketAddr::from(([0, 0, 0, 0], cli.host));
+    let addr: SocketAddr = HOST_ADDR.parse()?;
     info!(&logger, "Starting server: {addr}");
     let (mut client_rx, client_tx) = UdpRuntime::new(addr).await?.split();
+
+    let client_list: Vec<String> = CLIENT_ADDRS.iter().map(|addr| addr.to_string()).collect();
 
     let mut mux: HashMap<MacAddress, Client> = HashMap::new();
     info!(&logger, "Ready for clients");
@@ -77,7 +83,7 @@ pub async fn host_and_mux(cli: Opt, shutdown_signal: triggered::Listener) -> Res
                     }
                     ServerEvent::NewClient((mac, addr)) => {
                         info!(logger, "New packet forwarder client: {mac}, {addr}");
-                        let client = Client::create(mac, &client_tx, &cli.client).await?;
+                        let client = Client::create(mac, &client_tx, &client_list).await?;
                         mux.insert(mac, client);
                     }
                     ServerEvent::UpdateClient((mac, addr)) => {
